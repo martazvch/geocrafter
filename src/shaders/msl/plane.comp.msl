@@ -1,0 +1,145 @@
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct Params
+{
+    uint quads;
+    uint side;
+    float amplitude;
+    float frequency;
+};
+
+struct Vertex
+{
+    float x;
+    float y;
+    float z;
+    float nx;
+    float ny;
+    float nz;
+};
+
+struct Vertices
+{
+    Vertex verts[1];
+};
+
+struct Vertex_1
+{
+    float x;
+    float y;
+    float z;
+    float nx;
+    float ny;
+    float nz;
+};
+
+constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(8u, 8u, 1u);
+
+static inline __attribute__((always_inline))
+float hash(thread float3& p)
+{
+    p = fract((p * 0.31830990314483642578125) + float3(0.100000001490116119384765625));
+    p *= 17.0;
+    return fract(((p.x * p.y) * p.z) * ((p.x + p.y) + p.z));
+}
+
+static inline __attribute__((always_inline))
+float _noise(thread const float3& x)
+{
+    float3 i = floor(x);
+    float3 f = fract(x);
+    f = (f * f) * (float3(3.0) - (f * 2.0));
+    float3 param = i + float3(0.0);
+    float _80 = hash(param);
+    float3 param_1 = i + float3(1.0, 0.0, 0.0);
+    float _86 = hash(param_1);
+    float3 param_2 = i + float3(0.0, 1.0, 0.0);
+    float _94 = hash(param_2);
+    float3 param_3 = i + float3(1.0, 1.0, 0.0);
+    float _99 = hash(param_3);
+    float3 param_4 = i + float3(0.0, 0.0, 1.0);
+    float _110 = hash(param_4);
+    float3 param_5 = i + float3(1.0, 0.0, 1.0);
+    float _115 = hash(param_5);
+    float3 param_6 = i + float3(0.0, 1.0, 1.0);
+    float _123 = hash(param_6);
+    float3 param_7 = i + float3(1.0);
+    float _128 = hash(param_7);
+    return mix(mix(mix(_80, _86, f.x), mix(_94, _99, f.x), f.y), mix(mix(_110, _115, f.x), mix(_123, _128, f.x), f.y), f.z);
+}
+
+static inline __attribute__((always_inline))
+float fbm(thread float3& p)
+{
+    float a = 0.5;
+    float s = 0.0;
+    for (int k = 0; k < 5; k++)
+    {
+        float3 param = p;
+        s += (a * _noise(param));
+        p *= 2.0;
+        a *= 0.5;
+    }
+    return s - 0.5;
+}
+
+static inline __attribute__((always_inline))
+float height(thread const float& xf, thread const float& yf, constant Params& _176)
+{
+    float3 param = float3(xf, yf, 0.0) * _176.frequency;
+    float _189 = fbm(param);
+    return _176.amplitude * _189;
+}
+
+kernel void main0(constant Params& _176 [[buffer(0)]], device Vertices& _298 [[buffer(1)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+{
+    uint x = gl_GlobalInvocationID.x;
+    uint y = gl_GlobalInvocationID.y;
+    bool _208 = x >= _176.side;
+    bool _216;
+    if (!_208)
+    {
+        _216 = y >= _176.side;
+    }
+    else
+    {
+        _216 = _208;
+    }
+    if (_216)
+    {
+        return;
+    }
+    float xf = ((float(x) / float(_176.quads)) * 2.0) - 1.0;
+    float zf = ((float(y) / float(_176.quads)) * 2.0) - 1.0;
+    float param = xf;
+    float param_1 = zf;
+    float h = height(param, param_1, _176);
+    float param_2 = xf - 0.100000001490116119384765625;
+    float param_3 = zf;
+    float hl = height(param_2, param_3, _176);
+    float param_4 = xf + 0.100000001490116119384765625;
+    float param_5 = zf;
+    float hr = height(param_4, param_5, _176);
+    float param_6 = xf;
+    float param_7 = zf + 0.100000001490116119384765625;
+    float hu = height(param_6, param_7, _176);
+    float param_8 = xf;
+    float param_9 = zf - 0.100000001490116119384765625;
+    float hd = height(param_8, param_9, _176);
+    float3 n = fast::normalize(float3(hl - hr, 0.20000000298023223876953125, hd - hu));
+    float3 pos = float3(xf, h, zf);
+    uint i = (y * _176.side) + x;
+    Vertex_1 _313 = Vertex_1{ pos.x, pos.y, pos.z, n.x, n.y, n.z };
+    _298.verts[i].x = _313.x;
+    _298.verts[i].y = _313.y;
+    _298.verts[i].z = _313.z;
+    _298.verts[i].nx = _313.nx;
+    _298.verts[i].ny = _313.ny;
+    _298.verts[i].nz = _313.nz;
+}
+

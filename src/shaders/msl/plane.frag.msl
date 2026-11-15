@@ -3,20 +3,37 @@
 
 using namespace metal;
 
+struct Light
+{
+    packed_float3 sunDir;
+    float ambient;
+    packed_float3 sunColor;
+    float _p;
+};
+
 struct main0_out
 {
-    float4 FragColor [[color(0)]];
+    float4 outColor [[color(0)]];
 };
 
 struct main0_in
 {
-    float4 v_color [[user(locn0)]];
+    float3 aNormals [[user(locn0)]];
+    float3 aNormalsModel [[user(locn1)]];
 };
 
-fragment main0_out main0(main0_in in [[stage_in]])
+fragment main0_out main0(main0_in in [[stage_in]], constant Light& _19 [[buffer(0)]])
 {
     main0_out out = {};
-    out.FragColor = in.v_color;
+    float3 n = fast::normalize(in.aNormals);
+    float ndl = fast::max(dot(n, float3(_19.sunDir)), 0.0);
+    float3 albedo = mix(float3(0.25, 0.449999988079071044921875, 0.20000000298023223876953125), float3(0.60000002384185791015625, 0.550000011920928955078125, 0.5), float3(fast::clamp(n.y, 0.0, 1.0)));
+    albedo = float3(0.0, 1.0, 0.0);
+    if (in.aNormalsModel.y < 0.866025388240814208984375)
+    {
+        albedo = float3(0.0, 0.0, 1.0);
+    }
+    out.outColor = float4(albedo * ((float3(_19.sunColor) * ndl) + float3(_19.ambient)), 1.0);
     return out;
 }
 
