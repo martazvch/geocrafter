@@ -94,8 +94,7 @@ fn settings(self: *const Self) CubeSphereGen.Settings {
     return .{ .quads = self.quad_count, .amplitude = self.amplitude, .frequency = self.frequency };
 }
 
-fn update(s: *anyopaque, device: *c.SDL_GPUDevice, cmd: *c.SDL_GPUCommandBuffer, cam: *const Camera, state: Scene.State) Error!void {
-    _ = state; // autofix
+fn update(s: *anyopaque, device: *c.SDL_GPUDevice, cmd: *c.SDL_GPUCommandBuffer, cam: *const Camera, _: Scene.State) Error!void {
     const self: *Self = @ptrCast(@alignCast(s));
 
     if (self.rebuild) {
@@ -110,8 +109,6 @@ fn update(s: *anyopaque, device: *c.SDL_GPUDevice, cmd: *c.SDL_GPUCommandBuffer,
     }
 
     self.uniforms = .{
-        // .mvp = state.arcball.rotation.toMat4().mul(cam.view).mul(cam.proj),
-        // .model = state.arcball.rotation.toMat4(),
         .mvp = cam.mvp(),
         .model = .identity,
     };

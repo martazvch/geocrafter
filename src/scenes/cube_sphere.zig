@@ -111,8 +111,7 @@ pub fn init(alloc: Allocator, device: *c.SDL_GPUDevice, tex_format: c.SDL_GPUTex
     };
 }
 
-fn update(s: *anyopaque, device: *c.SDL_GPUDevice, cmd: *c.SDL_GPUCommandBuffer, cam: *const Camera, state: Scene.State) Error!void {
-    _ = state; // autofix
+fn update(s: *anyopaque, device: *c.SDL_GPUDevice, cmd: *c.SDL_GPUCommandBuffer, cam: *const Camera, _: Scene.State) Error!void {
     const self: *Self = @ptrCast(@alignCast(s));
 
     if (self.dirty) {
@@ -121,9 +120,7 @@ fn update(s: *anyopaque, device: *c.SDL_GPUDevice, cmd: *c.SDL_GPUCommandBuffer,
     }
 
     self.uniforms = .{
-        // .mvp = state.arcball.rotation.toMat4().mul(cam.view).mul(cam.proj),
         .mvp = cam.view.mul(cam.proj),
-        // .model = state.arcball.rotation.toMat4(),
         .model = .identity,
         .marker = .{ cam.aspect, 0.008, 0.0005, 0 },
     };

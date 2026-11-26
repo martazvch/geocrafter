@@ -62,12 +62,7 @@ pub fn init(io: Io, alloc: Allocator, config: Config) Error!Self {
         .renderer = renderer,
         .ui = ui,
         .scene = scene,
-        .scene_state = .{
-            // .arcball = .{
-            //     .width = INIT_WIN_WIDTH,
-            //     .height = INIT_WIN_HEIGHT,
-            // },
-        },
+        .scene_state = .{},
         .camera = .init(INIT_WIN_WIDTH, INIT_WIN_HEIGHT),
     };
 }
@@ -110,26 +105,23 @@ pub fn run(self: *Self) Error!void {
 
 pub fn frame(self: *Self, dt: f32) Error!void {
     self.scene_state.dt = dt;
-    // self.scene_state.mouse_mvt = null;
 
     const f = try self.renderer.beginFrame();
     if (f.resized) {
         self.camera.resize(f.width, f.height);
-        // self.scene_state.arcball.resize(@floatFromInt(f.width), @floatFromInt(f.height));
     }
 
     // Minimized window: no swapchain texture, so no drawing and no dvui frame
     // but events must still be processed (restore, quit...)
     const swapchain = f.swapchain orelse {
-        self.handleEvents(false, dt);
+        self.handleEvents(false);
         try self.renderer.endFrame(f);
         return;
     };
 
     try self.ui.beginFrame(f.cmd, swapchain);
-    self.handleEvents(true, dt);
+    self.handleEvents(true);
     self.camera.update();
-    // self.scene_state.arcball.integrateSpin(dt);
 
     self.uiFrame();
 
@@ -144,8 +136,7 @@ fn uiFrame(self: *Self) void {
     dvui.Examples.demo(.lite);
 }
 
-fn handleEvents(self: *Self, ui_active: bool, dt: f32) void {
-    _ = dt; // autofix
+fn handleEvents(self: *Self, ui_active: bool) void {
     var ev: c.SDL_Event = undefined;
     while (c.SDL_PollEvent(&ev)) {
         // Always handled by the app, never offered to dvui.
@@ -154,21 +145,10 @@ fn handleEvents(self: *Self, ui_active: bool, dt: f32) void {
             continue;
         }
 
-        // A button release must always reach app, even if dvui consumes it too
-        // otherwise a drag could get stuck for example
-        // if (ev.type == c.SDL_EVENT_MOUSE_BUTTON_UP and ev.button.button == c.SDL_BUTTON_MIDDLE) {
-        //     self.scene_state.arcball.end();
-        // }
-
         switch (ev.type) {
-            c.SDL_EVENT_MOUSE_BUTTON_DOWN => {
-                // if (ev.button.button == c.SDL_BUTTON_MIDDLE) {
-                //     self.scene_state.arcball.begin(ev.button.x, ev.button.y);
-                // }
-            },
+            c.SDL_EVENT_MOUSE_BUTTON_DOWN => {},
             c.SDL_EVENT_MOUSE_MOTION => {
                 if ((ev.motion.state & c.SDL_BUTTON_MMASK) != 0) {
-                    // self.scene_state.arcball.update(ev.motion.x, ev.motion.y, dt);
                     self.camera.rotate(ev.motion.xrel * 0.1, ev.motion.yrel * 0.1);
                 }
             },
