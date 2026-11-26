@@ -1,33 +1,161 @@
-if [ -z $1 ]; then
-    SHADER_NAME=triangle
-else
-    SHADER_NAME=$1
-fi
+#!/bin/sh
+set -eu
 
+cd "$(dirname "$0")"
+
+SRC=src/shaders/src
+SPV=src/shaders/spv
+MSL=src/shaders/msl
+DXIL=src/shaders/dxil
+JSON=src/shaders/json
 SHADERCROSS=../../soft/SDL_shadercross/build/shadercross
-SHADER_SRC=src/shaders/src
-SHADER_SPV_OUT=src/shaders/spv
-SHADER_MSL_OUT=src/shaders/msl
-SHADER_DXIL_OUT=src/shaders/dxil
-SHADER_JSON_OUT=src/shaders/json
 
-glslc -fshader-stage=vertex $SHADER_SRC/$SHADER_NAME.vert.glsl -o $SHADER_SPV_OUT/$SHADER_NAME.vert.spv
-glslc -fshader-stage=fragment $SHADER_SRC/$SHADER_NAME.frag.glsl -o $SHADER_SPV_OUT/$SHADER_NAME.frag.spv
+usage() {
+    cat <<'EOF'
+Usage: ./build_shaders.sh [options] [PROGRAM ...]
 
-if [ -f "$SHADER_SRC/$SHADER_NAME.comp.glsl" ]; then
-    glslc -fshader-stage=compute $SHADER_SRC/$SHADER_NAME.comp.glsl -o $SHADER_SPV_OUT/$SHADER_NAME.comp.spv
+Options:
+  --all             Build every shader program (default)
+  --clean           Delete generated shader files
+  --list            List shader programs
+  -h, --help        Show this help
+
+Examples:
+  ./build_shaders.sh
+  ./build_shaders.sh cube
+  ./build_shaders.sh plane cube_sphere
+  ./build_shaders.sh --clean plane
+EOF
+}
+
+list_programs() {
+    echo "Shader programs:"
+    for dir in "$SRC"/*; do
+        [ -d "$dir" ] || continue
+        echo "  ${dir##*/}"
+    done
+}
+
+check_tools() {
+    if ! command -v glslc >/dev/null 2>&1; then
+        echo "error: glslc is not on PATH" >&2
+        exit 1
+    fi
+
+    if [ ! -x "$SHADERCROSS" ]; then
+        echo "error: shadercross not found at: $SHADERCROSS" >&2
+        exit 1
+    fi
+}
+
+stage_api_name() {
+    case "$1" in
+        vert) echo vertex ;;
+        frag) echo fragment ;;
+        comp) echo compute ;;
+        *)
+            echo "error: unknown shader stage: $1" >&2
+            exit 1
+            ;;
+    esac
+}
+
+build_program() {
+    name=$1
+    program_dir="$SRC/$name"
+
+    if [ ! -d "$program_dir" ]; then
+        echo "error: unknown shader program: $name" >&2
+        echo "Run './build_shaders.sh --list' to see available programs." >&2
+        exit 1
+    fi
+
+    echo "Building: $name"
+
+    mkdir -p "$SPV/$name" "$MSL/$name" "$DXIL/$name" "$JSON/$name"
+
+    for stage in vert frag comp; do
+        source="$program_dir/$stage.glsl"
+        [ -f "$source" ] || continue
+
+        api_stage=$(stage_api_name "$stage")
+        stem="$name/$stage"
+
+        echo "  $stem: glslc"
+        glslc -fshader-stage="$api_stage" "$source" -o "$SPV/$stem.spv"
+
+        echo "  $stem: shadercross"
+        "$SHADERCROSS" "$SPV/$stem.spv" --source SPIRV --dest MSL --stage "$api_stage" --entrypoint main -o "$MSL/$stem.msl"
+        "$SHADERCROSS" "$SPV/$stem.spv" --source SPIRV --dest DXIL --stage "$api_stage" --entrypoint main -o "$DXIL/$stem.dxil"
+
+        # JSON is only used for graphics shaders by Shader.zig.
+        if [ "$stage" != comp ]; then
+            "$SHADERCROSS" "$SPV/$stem.spv" --source SPIRV --dest JSON --stage "$api_stage" --entrypoint main -o "$JSON/$stem.json"
+        fi
+    done
+}
+
+clean_program() {
+    name=$1
+    echo "Cleaning: $name"
+    rm -rf "$SPV/$name" "$MSL/$name" "$DXIL/$name" "$JSON/$name"
+}
+
+mode=build
+programs=""
+
+for arg in "$@"; do
+    case "$arg" in
+        --all)
+            mode=build
+            programs=""
+            ;;
+        --clean)
+            mode=clean
+            ;;
+        --list)
+            list_programs
+            exit 0
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        -*)
+            echo "error: unknown option: $arg" >&2
+            usage >&2
+            exit 1
+            ;;
+        *)
+            programs="$programs $arg"
+            ;;
+    esac
+done
+
+if [ "$mode" = clean ]; then
+    if [ -z "$programs" ]; then
+        echo "Cleaning all generated shaders"
+        rm -rf "$SPV" "$MSL" "$DXIL" "$JSON"
+    else
+        for name in $programs; do
+            clean_program "$name"
+        done
+    fi
+    exit 0
 fi
 
-$SHADERCROSS $SHADER_SPV_OUT/$SHADER_NAME.vert.spv --source SPIRV --dest MSL --stage vertex --entrypoint main -o $SHADER_MSL_OUT/$SHADER_NAME.vert.msl
-$SHADERCROSS $SHADER_SPV_OUT/$SHADER_NAME.frag.spv --source SPIRV --dest MSL --stage fragment --entrypoint main -o $SHADER_MSL_OUT/$SHADER_NAME.frag.msl
+check_tools
 
-if [ -f "$SHADER_SPV_OUT/$SHADER_NAME.comp.spv" ]; then
-    $SHADERCROSS $SHADER_SPV_OUT/$SHADER_NAME.comp.spv --source SPIRV --dest MSL --stage compute --entrypoint main -o $SHADER_MSL_OUT/$SHADER_NAME.comp.msl
+if [ -z "$programs" ]; then
+    echo "Building all shader programs"
+    for dir in "$SRC"/*; do
+        [ -d "$dir" ] || continue
+        build_program "${dir##*/}"
+    done
+else
+    for name in $programs; do
+        build_program "$name"
+    done
 fi
 
-$SHADERCROSS $SHADER_SPV_OUT/$SHADER_NAME.vert.spv --source SPIRV --dest DXIL --stage vertex --entrypoint main -o $SHADER_DXIL_OUT/$SHADER_NAME.vert.dxil
-$SHADERCROSS $SHADER_SPV_OUT/$SHADER_NAME.frag.spv --source SPIRV --dest DXIL --stage fragment --entrypoint main -o $SHADER_DXIL_OUT/$SHADER_NAME.frag.dxil
-
-$SHADERCROSS $SHADER_SPV_OUT/$SHADER_NAME.vert.spv --source SPIRV --dest JSON --stage vertex --entrypoint main -o $SHADER_JSON_OUT/$SHADER_NAME.vert.json
-$SHADERCROSS $SHADER_SPV_OUT/$SHADER_NAME.frag.spv --source SPIRV --dest JSON --stage fragment --entrypoint main -o $SHADER_JSON_OUT/$SHADER_NAME.frag.json
-
+echo "Done"

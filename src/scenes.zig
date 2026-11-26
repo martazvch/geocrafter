@@ -11,7 +11,9 @@ pub const Name = enum {
     triangle_dyn,
     cube,
     cube_sphere,
+    cube_sphere_comp,
     plane_noise,
+    procedural_wall,
 };
 
 pub fn create(
@@ -26,7 +28,9 @@ pub fn create(
         .triangle_dyn => make(@import("scenes/triangle_dyn.zig"), alloc, device, color_format, depth_format),
         .cube => make(@import("scenes/cube_simple.zig"), alloc, device, color_format, depth_format),
         .cube_sphere => make(@import("scenes/cube_sphere.zig"), alloc, device, color_format, depth_format),
+        .cube_sphere_comp => make(@import("scenes/cube_sphere_comp.zig"), alloc, device, color_format, depth_format),
         .plane_noise => make(@import("scenes/plane_noise.zig"), alloc, device, color_format, depth_format),
+        .procedural_wall => make(@import("scenes/procedural_wall.zig"), alloc, device, color_format, depth_format),
     };
 }
 

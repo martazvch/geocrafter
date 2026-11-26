@@ -21,8 +21,6 @@ pipeline_fill: *c.SDL_GPUGraphicsPipeline,
 pipeline_line: *c.SDL_GPUGraphicsPipeline,
 markers: Markers,
 mesh: CubeMesh,
-orientation: m.Mat4 = .identity,
-spin: m.Vec3 = .zero,
 uniforms: Uniform = .{},
 
 // UI
@@ -45,21 +43,6 @@ comptime {
     std.debug.assert(@sizeOf(Uniform) % 16 == 0);
 }
 
-const QuadVertex = extern struct {
-    x: f32,
-    y: f32,
-};
-
-const QUAD_VERTICES = [_]QuadVertex{
-    .{ .x = -1, .y = -1 },
-    .{ .x = 1, .y = -1 },
-    .{ .x = -1, .y = 1 },
-
-    .{ .x = -1, .y = 1 },
-    .{ .x = 1, .y = -1 },
-    .{ .x = 1, .y = 1 },
-};
-
 const cube_sphere_vert_buf = [_]c.SDL_GPUVertexBufferDescription{.{
     .slot = 0,
     .input_rate = c.SDL_GPU_VERTEXINPUTRATE_VERTEX,
@@ -68,7 +51,7 @@ const cube_sphere_vert_buf = [_]c.SDL_GPUVertexBufferDescription{.{
 }};
 const cube_sphere_attrs = [_]c.SDL_GPUVertexAttribute{
     .{ .buffer_slot = 0, .location = 0, .format = c.SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = 0 },
-    .{ .buffer_slot = 0, .location = 1, .format = c.SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, .offset = 3 * @sizeOf(f32) },
+    .{ .buffer_slot = 0, .location = 1, .format = c.SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = 3 * @sizeOf(f32) },
 };
 
 fn buildMesh(
@@ -129,6 +112,7 @@ pub fn init(alloc: Allocator, device: *c.SDL_GPUDevice, tex_format: c.SDL_GPUTex
 }
 
 fn update(s: *anyopaque, device: *c.SDL_GPUDevice, cmd: *c.SDL_GPUCommandBuffer, cam: *const Camera, state: Scene.State) Error!void {
+    _ = state; // autofix
     const self: *Self = @ptrCast(@alignCast(s));
 
     if (self.dirty) {
@@ -137,8 +121,10 @@ fn update(s: *anyopaque, device: *c.SDL_GPUDevice, cmd: *c.SDL_GPUCommandBuffer,
     }
 
     self.uniforms = .{
-        .mvp = state.arcball.rotation.toMat4().mul(cam.view).mul(cam.proj),
-        .model = self.orientation,
+        // .mvp = state.arcball.rotation.toMat4().mul(cam.view).mul(cam.proj),
+        .mvp = cam.view.mul(cam.proj),
+        // .model = state.arcball.rotation.toMat4(),
+        .model = .identity,
         .marker = .{ cam.aspect, 0.008, 0.0005, 0 },
     };
 }
@@ -164,7 +150,15 @@ fn draw(s: *anyopaque, render_pass: *c.SDL_GPURenderPass, cmd: *c.SDL_GPUCommand
 fn drawUi(s: *anyopaque) void {
     const self: *Self = @ptrCast(@alignCast(s));
 
-    var float = dvui.floatingWindow(@src(), .{}, .{ .max_size_content = .{ .w = 400, .h = 400 } });
+    const win = dvui.windowRect();
+    const w: f32 = 400;
+    const h: f32 = 400;
+    const margin: f32 = 20;
+
+    var float = dvui.floatingWindow(@src(), .{}, .{
+        .rect = .{ .x = win.w - w - margin, .y = 100 + margin },
+        .max_size_content = .{ .w = w, .h = h },
+    });
     defer float.deinit();
 
     float.dragAreaSet(dvui.windowHeader(.{ .title = "Floating Window" }));

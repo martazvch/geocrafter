@@ -1,41 +1,97 @@
 const m = @import("math");
 
 pos: m.Vec3,
+yaw: f32,
+pitch: f32,
+pivot: m.Vec3,
+fov: f32,
+distance: f32,
 view: m.Mat4,
 proj: m.Mat4,
 aspect: f32,
+dirty: bool,
 
 const Self = @This();
 const UP = m.Vec3.unitY;
-const INIT_POS: m.Vec3 = .new(0, 0, 3);
 
 pub fn init(win_w: u32, win_h: u32) Self {
-    return .{
-        .pos = INIT_POS,
-        .view = .createLookAt(INIT_POS, .zero, UP),
-        .proj = makeProj(win_w, win_h),
-        .aspect = computeAspect(win_w, win_h),
+    // We init yaw at -90 because angle is from +x axis (pointing to the right) to +z
+    var self: Self = .{
+        .pos = .zero,
+        .yaw = m.d2r(-90),
+        .pitch = m.d2r(20),
+        .pivot = .zero,
+        .fov = m.d2r(60),
+        .distance = 5,
+        .view = .identity,
+        .proj = .identity,
+        .aspect = 0,
+        .dirty = true,
     };
+    self.resize(win_w, win_h);
+
+    return self;
+}
+
+pub fn mvp(self: *const Self) m.Mat4 {
+    return self.view.mul(self.proj);
+}
+
+pub fn update(self: *Self) void {
+    if (!self.dirty) return;
+
+    self.dirty = false;
+    self.orbit();
+    self.view = .createLookAt(self.pos, self.pivot, UP);
+    self.proj = .createPerspective(self.fov, self.aspect, 0.1, 100.0);
+}
+
+pub fn rotate(self: *Self, yaw: f32, pitch: f32) void {
+    self.dirty = true;
+    self.yaw += m.d2r(yaw);
+    self.pitch += m.d2r(pitch);
+
+    // One degree less to prevent breaking
+    const pi2 = 3.14159265359 / 2.0 - 0.018;
+
+    if (self.pitch > pi2) {
+        self.pitch = pi2;
+    } else if (self.pitch < -pi2) {
+        self.pitch = -pi2;
+    }
+}
+
+pub fn orbit(self: *Self) void {
+    // 3D point from Euler angles
+    const offset: m.Vec3 = .{
+        .x = self.distance * @cos(self.pitch) * @cos(self.yaw),
+        .y = self.distance * @sin(self.pitch),
+        .z = self.distance * @cos(self.pitch) * @sin(self.yaw),
+    };
+    self.pos = self.pivot.add(offset);
+}
+
+fn dir(self: *Self) m.Vec3 {
+    return self.pivot.sub(self.pos).normalize();
 }
 
 pub fn zoom(self: *Self, delta: f32) void {
+    self.dirty = true;
     // Multiplying by 0.1 makes it logarithmic, and * distance slows down when we get close
-    self.pos.z = @max(0.1, self.pos.z - delta * self.pos.z * 0.1);
-    self.view = .createLookAt(self.pos, .zero, UP);
+    self.distance = @max(0.1, self.distance - delta * self.distance * 0.1);
 }
 
 pub fn resize(self: *Self, w: u32, h: u32) void {
-    self.proj = makeProj(w, h);
-    self.aspect = computeAspect(w, h);
+    self.updateAspect(w, h);
+    self.updateProj();
 }
 
-fn makeProj(w: u32, h: u32) m.Mat4 {
-    const aspect = @as(f32, @floatFromInt(w)) / @as(f32, @floatFromInt(h));
-    return .createPerspective(m.d2r(60), aspect, 0.1, 100.0);
+fn updateProj(self: *Self) void {
+    self.proj = .createPerspective(self.fov, self.aspect, 0.1, 100.0);
 }
 
-fn computeAspect(w: u32, h: u32) f32 {
+fn updateAspect(self: *Self, w: u32, h: u32) void {
     const width: f32 = @floatFromInt(w);
     const height: f32 = @floatFromInt(h);
-    return width / height;
+    self.aspect = width / height;
 }

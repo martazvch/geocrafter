@@ -1,1 +1,0 @@
-{ "samplers": 0, "storage_textures": 0, "storage_buffers": 0, "uniform_buffers": 1, "inputs": [{ "name": "a_normals", "type": "float3", "location": 1 }, { "name": "a_position", "type": "float3", "location": 0 }], "outputs": [{ "name": "v_normals", "type": "float3", "location": 0 }, { "name": "v_normals_model", "type": "float3", "location": 1 }] }

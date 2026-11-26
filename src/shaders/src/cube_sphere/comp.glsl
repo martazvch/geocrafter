@@ -14,7 +14,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 // Do NOT use vec3 / vec4 here: std430 would pad them and the stride would be wrong.
 struct Vertex {
     float x, y, z;
-    float r, g, b, a;
+    float nx, ny, nz;
 };
 
 layout(std430, set = 1, binding = 0) buffer Vertices {
@@ -68,6 +68,42 @@ float fbm(vec3 p) {
     return s - 0.5;
 }
 
+float height(vec3 dir) {
+    return amplitude * fbm(dir * frequency);
+}
+
+vec3 displaced(vec3 dir) {
+    return dir * (1.0 + height(dir));
+}
+
+vec3 sphereNormal(vec3 dir) {
+    // Tangent basis derived only from dir, so both copies of an edge vertex
+    // use exactly the same basis and get exactly the same normal.
+    vec3 t = cross(vec3(0.0, 1.0, 0.0), dir);
+    if (dot(t, t) < 1e-6) t = cross(vec3(1.0, 0.0, 0.0), dir); // near poles
+    t = normalize(t);
+    vec3 b = cross(dir, t); // cross(t, b) == dir, so the result is outward
+
+    float e = 2.0 / float(quads); // about one grid cell
+
+    vec3 ptp = displaced(normalize(dir + t * e));
+    vec3 ptm = displaced(normalize(dir - t * e));
+    vec3 pbp = displaced(normalize(dir + b * e));
+    vec3 pbm = displaced(normalize(dir - b * e));
+
+    return normalize(cross(ptp - ptm, pbp - pbm));
+}
+
+// Point on the displaced sphere for face-local coordinates (a, b) in [-1, 1].
+vec3 spherePoint(uint face, float a, float b) {
+    vec3 fn = NORMALS[face];
+    vec3 u = fn.yzx;
+    vec3 v = cross(fn, u);
+
+    vec3 dir = normalize(fn + u * a + v * b);
+    return dir * (1.0 + height(dir)); // height() already includes amplitude
+}
+
 void main() {
     uint x = gl_GlobalInvocationID.x;
     uint y = gl_GlobalInvocationID.y;
@@ -76,25 +112,19 @@ void main() {
     // The dispatch is rounded up to whole 8x8 groups: ignore the extra threads.
     if (x >= side || y >= side) return;
 
-    // Same face axes as the CPU code.
-    vec3 n = NORMALS[face];
-    vec3 u = n.yzx;
-    vec3 v = cross(n, u);
-
     // Grid coordinates mapped to [-1, 1].
     float xf = float(x) / float(quads) * 2.0 - 1.0;
-    float yf = float(y) / float(quads) * 2.0 - 1.0;
+    float zf = float(y) / float(quads) * 2.0 - 1.0;
+    float ds = 2.0 / float(quads); // distance between neighbouring vertices
 
-    // Point on the cube face, projected onto the unit sphere.
-    vec3 dir = normalize(n + u * xf + v * yf);
+    vec3 fn = NORMALS[face];
+    vec3 u = fn.yzx;
+    vec3 v = cross(fn, u);
+    vec3 dir = normalize(fn + u * xf + v * zf);
 
-    // Noise is sampled by 3D direction, never by 2D uv: no seams between faces.
-    float h = fbm(dir * frequency);
-    vec3 pos = dir * (1.0 + amplitude * h);
+    vec3 p = displaced(dir);
+    vec3 n = sphereNormal(dir);
 
-    // Same vertex order as the CPU version: face, then y, then x.
     uint i = face * side * side + y * side + x;
-    verts[i] = Vertex(pos.x, pos.y, pos.z, xf, yf, float(face) / 6.0, 1.0);
+    verts[i] = Vertex(p.x, p.y, p.z, n.x, n.y, n.z);
 }
-
-

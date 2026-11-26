@@ -19,26 +19,22 @@ layout(std140, set = 2, binding = 0) uniform Params {
 };
 
 // 3D value noise (hash from Inigo Quilez)
-float hash(vec3 p) {
+float hash(vec2 p) {
     p = fract(p * 0.3183099 + 0.1);
     p *= 17.0;
-    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+    return fract(p.x * p.y * (p.x + p.y));
 }
 
-float noise(vec3 x) {
-    vec3 i = floor(x);
-    vec3 f = fract(x);
+float noise(vec2 x) {
+    vec2 i = floor(x);
+    vec2 f = fract(x);
     f = f * f * (3.0 - 2.0 * f);
-    return mix(
-        mix(mix(hash(i + vec3(0, 0, 0)), hash(i + vec3(1, 0, 0)), f.x),
-            mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-        mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x),
-            mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y),
-        f.z);
+    return mix(mix(hash(i + vec2(0, 0)), hash(i + vec2(1, 0)), f.x),
+            mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
 // Fractal sum of 5 octaves
-float fbm(vec3 p) {
+float fbm(vec2 p) {
     float a = 0.5;
     float s = 0.0;
     for (int k = 0; k < 5; k++) {
@@ -50,7 +46,7 @@ float fbm(vec3 p) {
 }
 
 float height(float xf, float yf) {
-    return amplitude * fbm(vec3(xf, yf, 0.0) * frequency);
+    return amplitude * fbm(vec2(xf, yf) * frequency);
 }
 
 void main() {
@@ -64,12 +60,13 @@ void main() {
     float xf = float(x) / float(quads) * 2.0 - 1.0;
     float zf = float(y) / float(quads) * 2.0 - 1.0;
 
+    float eps = 0.1;
     float h = height(xf, zf);
-    float hl = height(xf - 0.1, zf);
-    float hr = height(xf + 0.1, zf);
-    float hu = height(xf,       zf + 0.1);
-    float hd = height(xf,       zf - 0.1);
-    vec3 n = normalize(vec3(hl - hr, 2.0 * 0.1, hd - hu));
+    float hl = height(xf - eps, zf);
+    float hr = height(xf + eps, zf);
+    float hu = height(xf,       zf + eps);
+    float hd = height(xf,       zf - eps);
+    vec3 n = normalize(vec3(hl - hr, 2.0 * eps, hd - hu));
 
     vec3 pos = vec3(xf, h, zf);
     uint i = y * side + x;

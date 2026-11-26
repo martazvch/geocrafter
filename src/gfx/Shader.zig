@@ -18,12 +18,14 @@ pub const format = switch (builtin.os.tag) {
     else => |os| @compileError("unsupported OS: " ++ os),
 };
 
-const extension = switch (builtin.os.tag) {
+pub const extension = switch (builtin.os.tag) {
     .linux => "spv",
     .macos => "msl",
     .windows => "dxil",
     else => @compileError("OS not supported"),
 };
+
+pub const entrypoint = if (builtin.os.tag == .macos) "main0" else "main";
 
 pub fn init(device: *c.SDL_GPUDevice, alloc: Allocator, comptime name: []const u8) Error!Self {
     return .{
@@ -38,6 +40,7 @@ pub fn deinit(self: *Self, device: *c.SDL_GPUDevice) void {
 }
 
 const Stage = enum {
+    comp,
     vert,
     frag,
 };
@@ -77,8 +80,7 @@ fn createShader(device: *c.SDL_GPUDevice, alloc: Allocator, comptime name: []con
     var shader_info: c.SDL_GPUShaderCreateInfo = .{
         .code = code,
         .code_size = code.len,
-        // Metal specific entrypoint
-        .entrypoint = if (builtin.os.tag == .macos) "main0" else "main",
+        .entrypoint = entrypoint,
         .format = format,
         .stage = if (stage == .vert) c.SDL_GPU_SHADERSTAGE_VERTEX else c.SDL_GPU_SHADERSTAGE_FRAGMENT,
         .num_samplers = info.value.samplers,
@@ -91,6 +93,6 @@ fn createShader(device: *c.SDL_GPUDevice, alloc: Allocator, comptime name: []con
     return errify(c.SDL_CreateGPUShader(device, &shader_info));
 }
 
-fn getPath(comptime name: []const u8, comptime ext: []const u8, comptime stage: Stage) []const u8 {
-    return "../shaders/" ++ ext ++ "/" ++ name ++ "." ++ @tagName(stage) ++ "." ++ ext;
+pub fn getPath(comptime name: []const u8, comptime ext: []const u8, comptime stage: Stage) []const u8 {
+    return "../shaders/" ++ ext ++ "/" ++ name ++ "/" ++ @tagName(stage) ++ "." ++ ext;
 }

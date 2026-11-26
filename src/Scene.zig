@@ -4,7 +4,7 @@ const App = @import("App.zig");
 const Error = @import("utils.zig").Error;
 const Camera = @import("Camera.zig");
 const m = @import("math");
-const Arcball = @import("Arcball.zig");
+// const Arcball = @import("Arcball.zig");
 
 ptr: *anyopaque,
 vtable: *const VTable,
@@ -20,7 +20,7 @@ pub const VTable = struct {
 pub const State = struct {
     dt: f32 = 0,
     wireframe: bool = false,
-    arcball: Arcball,
+    // arcball: Arcball,
 };
 
 pub fn update(self: *Self, device: *c.SDL_GPUDevice, cmd: *c.SDL_GPUCommandBuffer, cam: *const Camera, state: State) Error!void {

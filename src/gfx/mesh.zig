@@ -7,12 +7,12 @@ const gfx = @import("../gfx.zig");
 
 pub fn Mesh(V: type) type {
     return struct {
-        const Self = @This();
-
         vertex: *c.SDL_GPUBuffer,
         index: *c.SDL_GPUBuffer,
         vertex_count: u32,
         index_count: u32,
+
+        const Self = @This();
 
         pub fn create(
             device: *c.SDL_GPUDevice,
@@ -23,8 +23,6 @@ pub fn Mesh(V: type) type {
             const vertex = try gfx.buffer.createVertBuf(device, @intCast(@sizeOf(V) * vertices.len));
             errdefer c.SDL_ReleaseGPUBuffer(device, vertex);
 
-            // Same helper as before for the index buffer: if it only sets VERTEX usage,
-            // give it VERTEX | INDEX (Vulkan validation layers will complain otherwise).
             const index = try gfx.buffer.createIndexBuf(device, @intCast(@sizeOf(u32) * indices.len));
             errdefer c.SDL_ReleaseGPUBuffer(device, index);
 

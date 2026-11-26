@@ -68,6 +68,28 @@ pub fn create(
     return errify(c.SDL_CreateGPUGraphicsPipeline(device, &info));
 }
 
+pub fn createCompute(
+    device: *c.SDL_GPUDevice,
+    comptime name: []const u8,
+    buf_count: u32,
+    uniform_count: u32,
+    group: u32,
+) Error!*c.SDL_GPUComputePipeline {
+    var info = std.mem.zeroes(c.SDL_GPUComputePipelineCreateInfo);
+    const code = @embedFile(comptime Shader.getPath(name, Shader.extension, .comp));
+    info.code = code;
+    info.code_size = code.len;
+    info.entrypoint = Shader.entrypoint;
+    info.format = Shader.format;
+    info.num_readwrite_storage_buffers = buf_count;
+    info.num_uniform_buffers = uniform_count;
+    info.threadcount_x = group;
+    info.threadcount_y = group;
+    info.threadcount_z = 1;
+
+    return errify(c.SDL_CreateGPUComputePipeline(device, &info));
+}
+
 pub const Pipelines = struct {
     fill: *c.SDL_GPUGraphicsPipeline,
     line: *c.SDL_GPUGraphicsPipeline,

@@ -1,6 +1,5 @@
 #version 460
 
-layout(location = 0) in vec4 v_color;
 layout(location = 0) out vec4 FragColor;
 
 layout(std140, set = 3, binding = 0) uniform UniformBlock {
@@ -9,5 +8,6 @@ layout(std140, set = 3, binding = 0) uniform UniformBlock {
 
 void main() {
     float pulse = sin(time * 2.0) * 0.5 + 0.5; // range [0, 1]
-    FragColor = vec4(v_color.rgb * (0.8 + pulse * 0.5), v_color.a);
+    vec4 albedo = vec4(0.635, 0.64, 0.64, 1.0);
+    FragColor = vec4(albedo.rgb * (0.8 + pulse * 0.5), albedo.a);
 }
