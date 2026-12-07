@@ -8,7 +8,6 @@ SPV=src/shaders/spv
 MSL=src/shaders/msl
 DXIL=src/shaders/dxil
 JSON=src/shaders/json
-SHADERCROSS=../../soft/SDL_shadercross/build/shadercross
 
 usage() {
     cat <<'EOF'
@@ -42,8 +41,8 @@ check_tools() {
         exit 1
     fi
 
-    if [ ! -x "$SHADERCROSS" ]; then
-        echo "error: shadercross not found at: $SHADERCROSS" >&2
+    if ! command -v shadercross >/dev/null 2>&1; then
+        echo "error: shadercross is not on PATH" >&2
         exit 1
     fi
 }

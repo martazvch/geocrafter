@@ -4,11 +4,13 @@ pos: m.Vec3,
 yaw: f32,
 pitch: f32,
 pivot: m.Vec3,
+dir: m.Vec3,
 fov: f32,
 distance: f32,
 view: m.Mat4,
 proj: m.Mat4,
 aspect: f32,
+vp_h: u32,
 dirty: bool,
 
 const Self = @This();
@@ -21,11 +23,13 @@ pub fn init(win_w: u32, win_h: u32) Self {
         .yaw = m.d2r(-90),
         .pitch = m.d2r(20),
         .pivot = .zero,
+        .dir = .zero,
         .fov = m.d2r(60),
         .distance = 5,
         .view = .identity,
         .proj = .identity,
         .aspect = 0,
+        .vp_h = win_h,
         .dirty = true,
     };
     self.resize(win_w, win_h);
@@ -61,6 +65,16 @@ pub fn rotate(self: *Self, yaw: f32, pitch: f32) void {
     }
 }
 
+pub fn pan(self: *Self, dx: f32, dy: f32) void {
+    self.dirty = true;
+    const vecs = self.toVec3();
+
+    // Scale pan speed by distance so it feels consistent
+    const world_per_pix = 2 * self.distance * @tan(self.fov / 2) / @as(f32, @floatFromInt(self.vp_h));
+    const scale = self.distance * world_per_pix;
+    self.pivot = self.pivot.add(vecs.right.scale(-dx * scale)).add(vecs.up.scale(dy * scale));
+}
+
 pub fn orbit(self: *Self) void {
     // 3D point from Euler angles
     const offset: m.Vec3 = .{
@@ -69,10 +83,7 @@ pub fn orbit(self: *Self) void {
         .z = self.distance * @cos(self.pitch) * @sin(self.yaw),
     };
     self.pos = self.pivot.add(offset);
-}
-
-fn dir(self: *Self) m.Vec3 {
-    return self.pivot.sub(self.pos).normalize();
+    self.dir = self.pivot.sub(self.pos).normalize();
 }
 
 pub fn zoom(self: *Self, delta: f32) void {
@@ -82,6 +93,7 @@ pub fn zoom(self: *Self, delta: f32) void {
 }
 
 pub fn resize(self: *Self, w: u32, h: u32) void {
+    self.vp_h = h;
     self.updateAspect(w, h);
     self.updateProj();
 }
@@ -94,4 +106,16 @@ fn updateAspect(self: *Self, w: u32, h: u32) void {
     const width: f32 = @floatFromInt(w);
     const height: f32 = @floatFromInt(h);
     self.aspect = width / height;
+}
+
+fn toVec3(self: Self) struct { right: m.Vec3, up: m.Vec3, forward: m.Vec3 } {
+    const forward = self.dir;
+    const right = forward.cross(UP).normalize();
+    const up = right.cross(forward).normalize();
+
+    return .{
+        .right = .new(right.x, right.y, right.z),
+        .up = .new(up.x, up.y, up.z),
+        .forward = .new(forward.x, forward.y, forward.z),
+    };
 }

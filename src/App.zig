@@ -24,6 +24,8 @@ scene_state: Scene.State,
 camera: Camera,
 running: bool = true,
 
+// Keys
+shift_down: bool = false,
 // UI
 show_demo: bool = false,
 
@@ -149,16 +151,29 @@ fn handleEvents(self: *Self, ui_active: bool) void {
             c.SDL_EVENT_MOUSE_BUTTON_DOWN => {},
             c.SDL_EVENT_MOUSE_MOTION => {
                 if ((ev.motion.state & c.SDL_BUTTON_MMASK) != 0) {
-                    self.camera.rotate(ev.motion.xrel * 0.1, ev.motion.yrel * 0.1);
+                    const x = ev.motion.xrel * 0.1;
+                    const y = ev.motion.yrel * 0.1;
+
+                    if (self.shift_down) {
+                        self.camera.pan(x, y);
+                    } else {
+                        self.camera.rotate(x, y);
+                    }
                 }
             },
             c.SDL_EVENT_MOUSE_WHEEL => {
                 self.camera.zoom(ev.wheel.y);
             },
+            c.SDL_EVENT_KEY_UP => {
+                if (ev.key.key == c.SDLK_LSHIFT or ev.key.key == c.SDLK_RSHIFT) {
+                    self.shift_down = false;
+                }
+            },
             c.SDL_EVENT_KEY_DOWN => switch (ev.key.key) {
                 c.SDLK_Q, c.SDLK_ESCAPE => self.running = false,
                 c.SDLK_H => dvui.Examples.show_demo_window = !dvui.Examples.show_demo_window,
                 c.SDLK_W => self.scene_state.wireframe = !self.scene_state.wireframe,
+                c.SDLK_LSHIFT, c.SDLK_RSHIFT => self.shift_down = true,
                 else => {},
             },
             else => {},
